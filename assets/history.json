@@ -1,0 +1,3 @@
+{"project":{"company_id":"X","date":"2026-02-01","description":"为医院提供手术机器人","stage":"Pre-A+"},
+"history":[{"event":"R1","company_id":"Y","description":"为医院研发手术机器人","date":"2025-12-01","published":"2025-12-01","stage":"Pre-A轮","investors":["F1"],"source":"https://example.invalid/1"},
+{"event":"R2","company_id":"Z","description":"储能电池","date":"2025-10-01","published":"2025-10-01","stage":"B轮","investors":["F2"],"source":"https://example.invalid/2"}]}

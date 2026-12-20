@@ -1,0 +1,9 @@
+__pycache__/
+*.py[cod]
+.DS_Store
+.env*
+*.xlsx
+project.json
+articles.jsonl
+result*.json
+checks.json

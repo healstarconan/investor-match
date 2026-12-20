@@ -1,0 +1,17 @@
+{
+  "demo": true,
+  "as_of": "2026-06-30",
+  "project": {"sector": "工业视觉", "stage": "A轮", "region": "华东"},
+  "institutions": [
+    {"id": "a", "name": "演示机构甲", "sectors": ["工业视觉"], "stages": ["A轮"], "regions": ["华东"], "decision": "clear", "source": "https://example.invalid/a", "verified_on": "2026-06-10"},
+    {"id": "b", "name": "演示机构乙", "sectors": ["工业视觉"], "stages": ["A轮"], "regions": ["华南"], "decision": "clear", "source": "https://example.invalid/b", "verified_on": "2026-06-11"},
+    {"id": "c", "name": "演示机构丙", "sectors": ["工业视觉"], "stages": ["A轮"], "regions": ["华东"], "decision": "block", "source": "https://example.invalid/c", "verified_on": "2026-06-12"},
+    {"id": "d", "name": "演示机构丁", "sectors": [], "stages": [], "regions": [], "decision": "review", "source": "https://example.invalid/d", "verified_on": "2026-06-13"}
+  ],
+  "rounds": [
+    {"event_id": "case-01", "investor_id": "a", "sector": "工业视觉", "date": "2026-03-12", "published": "2026-03-13", "source": "https://example.invalid/1"},
+    {"event_id": "case-01", "investor_id": "a", "sector": "工业视觉", "date": "2026-03-12", "published": "2026-03-16", "source": "https://example.invalid/2"},
+    {"event_id": "case-02", "investor_id": "b", "sector": "工业视觉", "date": "2022-01-01", "published": "2026-05-01", "source": "https://example.invalid/3"},
+    {"event_id": "case-03", "investor_id": "b", "sector": "工业视觉", "date": "2026-06-20", "published": "2026-07-01", "source": "https://example.invalid/4"}
+  ]
+}
