@@ -4,6 +4,7 @@ from collections import defaultdict
 from urllib.parse import urlsplit
 
 from discover import WEIGHTS
+from language import normalize_role, normalize_tags
 import history
 from signals import GENERIC, annotate as profile, compare
 
@@ -97,11 +98,11 @@ def run(data, internal=None):
     cutoff = day - timedelta(days=1)
     firms = {f["id"]: f for f in data.get("institutions", [])}
     if len(firms) != len(data.get("institutions", [])) or not all(firms):
-        raise ValueError("机构 ID 必须唯一且非空")
+        raise ValueError("Investor IDs must be unique and nonempty")
     if internal is not None and set(internal) - firms.keys():
-        raise ValueError("内部信息无法关联机构")
+        raise ValueError("Unknown investor in private review")
     if not target.get("company_id"):
-        raise ValueError("必须提供项目编号")
+        raise ValueError("Missing target company identifier")
     out = dict(scoring="product-decay-lead-v2", as_of=str(cutoff), demo=data.get("demo", False),
                mode="internal" if internal is not None else "public",
                profile={k:target[k] for k in ("tags","stage","dims")},
@@ -110,9 +111,9 @@ def run(data, internal=None):
     evidence = defaultdict(list)
     for raw in data["history"]:
         if not raw.get("event") or not raw.get("company_id"):
-            raise ValueError("必须提供项目、交易与企业的唯一编号")
+            raise ValueError("Missing event or company identifier")
         if raw["event"] in seen:
-            raise ValueError("请合并同轮报道后再计算")
+            raise ValueError("Merge duplicate event IDs before scoring")
         seen.add(raw["event"])
         if (not valid_url(raw.get("source")) or raw["company_id"] == target["company_id"]
                 or not dated(raw.get("published"),cutoff) or not dated(raw.get("date"),cutoff)
@@ -125,12 +126,13 @@ def run(data, internal=None):
             proof = raw.get("proofs",{}).get(i, {})
             when = proof.get("published",raw["published"])
             link = proof.get("source",raw["source"])
-            if not dated(when,cutoff) or not valid_url(link) or proof.get("role") in ("财务顾问","顾问","FA","基金出资人","LP"):
+            role = normalize_role(proof.get("role") or "未披露")
+            if not dated(when,cutoff) or not valid_url(link) or role in ("财务顾问","顾问","FA","基金出资人","LP"):
                 continue
             if "proofs" in raw and i not in raw["proofs"]:
                 continue
             if not i:
-                raise ValueError("投资机构编号不可为空")
+                raise ValueError("Missing investor ID")
             if raw.get("direct_competitor"):
                 conflicts.add(i)
             commercial = raw.get("commercial") or {}
@@ -138,11 +140,11 @@ def run(data, internal=None):
                 commercial = {}
             evidence[i].append(dict(commercial=commercial, event=r["event"], company=r.get("name") or r["company_id"],
                 date=r["date"], published=when, source=link, sectors=sectors, chain=links,
-                role=proof.get("role") or "未披露", overlap=shared, stage=r["stage"], raw_stage=raw.get("stage"),
+                role=role, overlap=shared, stage=r["stage"], raw_stage=raw.get("stage"),
                 products=sorted(set(r["dims"]["产品"])-GENERIC), city=r["city"]))
     # Include current mandates without a transaction as unscored leads.
     for i,f in firms.items():
-        if (set(f.get("sectors",[])).intersection(target["tags"]) and dated(f.get("verified_on"),cutoff)
+        if (set(normalize_tags(f.get("sectors",[]))).intersection(target["tags"]) and dated(f.get("verified_on"),cutoff)
                 and valid_url(f.get("source"))):
             evidence.setdefault(i,[])
     metrics = {i:score_cases(cases,target,day) for i,cases in evidence.items()}

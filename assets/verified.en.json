@@ -1,0 +1,67 @@
+{
+  "project": {
+    "company_id": "X",
+    "date": "2026-02-01",
+    "description": "Simulation and testing software for industrial robot manufacturers",
+    "stage": "Seed",
+    "language": "en",
+    "seeking_lead": true
+  },
+  "history": [
+    {
+      "event": "R1",
+      "company_id": "Y",
+      "description": "Virtual simulation software for industrial robots",
+      "date": "2025-12-01",
+      "published": "2025-12-01",
+      "stage": "Seed",
+      "investors": [
+        "F1"
+      ],
+      "source": "https://example.invalid/1",
+      "proofs": {
+        "F1": {
+          "role": "lead",
+          "published": "2025-12-01",
+          "source": "https://example.invalid/1"
+        }
+      }
+    },
+    {
+      "event": "R2",
+      "company_id": "Z",
+      "description": "Energy storage batteries",
+      "date": "2025-10-01",
+      "published": "2025-10-01",
+      "stage": "Series B",
+      "investors": [
+        "F2"
+      ],
+      "source": "https://example.invalid/2",
+      "proofs": {
+        "F2": {
+          "role": "participated",
+          "published": "2025-10-01",
+          "source": "https://example.invalid/2"
+        }
+      }
+    }
+  ],
+  "demo": true,
+  "institutions": [
+    {
+      "id": "F1",
+      "name": "Example Fund A",
+      "source": "https://example.invalid/F1",
+      "decision": "clear",
+      "verified_on": "2026-01-05"
+    },
+    {
+      "id": "F2",
+      "name": "Example Fund B",
+      "source": "https://example.invalid/F2",
+      "decision": "clear",
+      "verified_on": "2026-01-05"
+    }
+  ]
+}

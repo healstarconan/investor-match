@@ -1,46 +1,61 @@
-# 联网输入约定
+# Web research and scoring
 
-助手创建两个 UTF-8 文件。无须数据库、API 密钥或第三方 Python 包。以下仅示意格式，示例域名会被拒绝。
+English | [简体中文](web.zh-CN.md)
+
+The assistant creates two UTF-8 files outside the skill directory. The host provides web search. Scoring uses Python's standard library and needs no database or search API key. The fictional URLs below intentionally fail source checks.
 
 ## project.json
 
 ```json
 {
-  "description":"给工业机器人厂商提供仿真测试软件，已有两家付费客户",
-  "terms":["工业机器人 仿真测试","机器人 虚拟调试","工业软件 机器人评测"],
-  "city":"杭州","stage":"天使轮","currency":"CNY","round_total":10000000,
-  "tags":["机器人","工业","软件与信息"],
-  "dims":{"产品":["仿真","测试工具"],"产业链":["软件"],"场景":["机器人仿真","工业自动化"],"客户":["工业机器人厂商"]}
+  "description": "Simulation and testing software for industrial robot manufacturers, with two paying customers",
+  "language": "en",
+  "market": "United States",
+  "search_language": "en",
+  "terms": ["industrial robot simulation", "virtual commissioning", "robot testing software"],
+  "city": "Hangzhou",
+  "stage": "Angel",
+  "currency": "CNY",
+  "round_total": 10000000,
+  "tags": ["Robotics", "Industrial", "Software & IT"],
+  "dims": {
+    "product": ["simulation", "testing tools"],
+    "value_chain": ["software"],
+    "application": ["robot simulation", "industrial automation"],
+    "customer": ["industrial robot manufacturers"]
+  }
 }
 ```
 
-- as_of 默认为本地当天（含当天），也可指定 YYYY-MM-DD。company_id 为目标公司代号，已知时要与报道中的 company 一致以排除自身。limit 默认 5。仅当用户明确单家目标或寻找领投时才填 ticket 或 seeking_lead。金额统一用币种基本单位。
-- terms 是已脱敏的词组数组。检索命令还会用到 stage、city。地区敏感时省略 city。项目和各案例共用 tags 和 dims 词表，未知维度用空数组。不要将机器人软件的客户误标为它的产品，不能凭产品用途推断付费客户。缺省标签按 scripts/signals.py 的关键词规则生成。
-- blocked 数组列明确排除项。checks 以机构名为键，例如 `{"某机构":{"decision":"review","reason":"同名基金主体待核"}}`。明确限制用 block，潜在冲突用 conflict 为 true。ticket_range 是两个数字，与 currency 一起填写。机构是否有钱、现在是否愿投，不能从历史参与直接推断。
-- aliases 可按品牌汇总已证实的别名或子品牌，例如 `{"披露名":{"brand":"统一品牌","source":"https://example.invalid/identity"}}`。身份不明不归并。相同品牌、策略不同的基金保持分开。
+- **Report and search.** Set `language` to `en` or `zh-CN` for output labels. If omitted, the script infers it from the description. Set `market` to the target investor region in the search language. Use `search_language` to choose English or Simplified Chinese query suffixes. Extract `terms` as a nonempty array of public phrases in that market's language. Translate full queries as needed for other markets. Disclose only public terms, location and stage. Omit sensitive locations. A startup's `city` is separate from the target investor market.
+- **Scope.** `as_of` is inclusive and defaults to the local date. Use YYYY-MM-DD throughout. `limit` defaults to 5. Use the same `company_id` as the target's `company` in reports to exclude its own deals. Use a stable code for confidential names.
+- **Financing.** Set `ticket` only for a single investor's target check and `seeking_lead` only for an explicit lead request. Use base currency units consistently. Historical deals do not establish current capacity.
+- **Vocabulary.** Keep sector tags and dimensions consistent across target and deals. Reuse exactly the same terms for specialized concepts beyond the built-in vocabulary. Missing labels can trigger keyword extraction. Use an empty array for a dimension checked but unknown. A customer's product is distinct from the startup's product. Do not infer payment from a pilot.
+- **Checks.** Put exclusions in `blocked`. Key `checks` by firm, e.g. `{"Example Fund":{"decision":"review","reason":"Ambiguous legal entity"}}`. Use `block` for confirmed exclusions or `conflict: true` for potential competition. If known, enter `ticket_range` as two numbers with a matching `currency`.
+- **Identity.** An `aliases` entry can map a verified name to a brand, e.g. `{"Reported name":{"brand":"Example Fund","source":"https://example.invalid/identity"}}`. Keep unresolved names and distinct fund strategies separate.
 
 ## articles.jsonl
 
-每行一个 JSON 对象。verified 为 true 表示助手已读正文并确认日期、角色、名称和本轮参投关系，仍有主体歧义时必须在 checks 记为 review。不要复制整篇报道、联系人或无关网页内容。
+Use one JSON object per line. Set `verified` to true only after reading the source and confirming the relevant date, names, transaction and roles. Put uncertain identities under review in `checks`. Omit full articles, contacts and unrelated page content.
 
-```json
-{"event":"甲-天使","company":"甲","stage":"天使轮","published":"2026-02-03","description":"工业机器人虚拟调试与测试软件","tags":["工业","机器人"],"dims":{"产品":["仿真"],"场景":["工业自动化"],"产业链":["软件"],"客户":[]},"investors":{"领投":["乙"],"参投":["丙"],"FA":["丁"]},"source":"https://example.invalid/news","verified":true}
-{"mandate":"戊","sectors":["工业"],"source":"https://example.invalid/portfolio","published":"2026-03-02","verified":true}
+```jsonl
+{"event":"A-angel","company":"Example Robotics","stage":"Angel","published":"2026-02-03","description":"Virtual commissioning and testing software for industrial robots","tags":["Industrial","Robotics"],"dims":{"product":["simulation"],"application":["industrial automation"],"value_chain":["software"],"customer":[]},"investors":{"lead":["Example Fund"],"participated":["Example Ventures"],"FA":["Example Adviser"]},"source":"https://example.invalid/news","verified":true}
+{"mandate":"Example Capital","sectors":["Industrial"],"source":"https://example.invalid/portfolio","published":"2026-03-02","verified":true}
 ```
 
-- event、company、description、investors、published、source 必填，日期为 YYYY-MM-DD。已知交易日填 date，若另有来源可附 date_source。未知时以同组最早核实披露日代替。不要用近期转载刷新旧交易。只按截止日前已知的事实提取。
-- 同一轮的不同来源共用 event、company、统一轮次及同一业务画像，每条仅写该文证实的机构。不同交割、同名同轮确认独立时分配不同 event 并标 separate_round 为 true。合并披露用原始多阶段表述，例如“种子轮及天使轮”。不能确定是否同轮时暂缓计分。
-- 角色限领投、联合领投、参投、跟投、追投、独投、战略投资。可在其他角色列出 FA 等，脚本会忽略。投资关系明确但主次未知填参投。直接竞争或高度疑似竞争标 direct_competitor 为 true，对应机构转待核。若身份与策略都不确定，先复核再推荐。
-- mandate 记录机构官网或策略，sectors 使用与项目相同的标签。无日期官网以实际访问日填写并另注 date_basis 为“官网查询日”，不能倒填历史日期。没有交易时仅为拓展线索。
+- Supply `event`, `company`, `description`, `investors`, `published` and `source` for a deal. Use `date` for the transaction date and `date_source` for a separate source if needed. Otherwise the earliest eligible disclosure serves as a proxy. Reprints cannot make an old deal recent. Use only evidence known by the cutoff.
+- Reuse the event, company, normalized stage and profile across articles about a round. List only the investors that each source confirms. Use distinct IDs and `separate_round: true` for verified independent closes at the same stage. Keep bundled rounds together with a combined label such as “Seed and Angel”. Hold unresolved duplicates out of scoring.
+- Direct roles include `lead`, `co-lead`, `participated`, `follower`, `follow-on`, `sole` and `strategic`. Reserve `follow-on` for reinvestment by an existing investor. Use `participated` when involvement is certain but seniority is unknown. FA and LP roles do not count as direct investments. Set `direct_competitor: true` for direct or strongly suspected competition to move the investors to review.
+- Use `mandate` for a firm strategy or official portfolio, with `sectors` aligned to project tags. For an undated website use the actual access date as `published` and add `date_basis` with “website access date”. Never backdate a current mandate. A mandate alone is a research lead.
 
-## 读分
+## Read the scores
 
-公开版和带 history 的输入都使用 pipeline.run，输出版本为 product-decay-lead-v2。只比较同一次检索的相对分数。基础脚本 discover.py 仍保留旧实验的线性排序以便对照，不用于公开推荐。
+Web and structured history modes use `pipeline.run` version `product-decay-lead-v2`. The legacy `discover.py` is a linear benchmark. Compare scores within the same sample.
 
-1. **逐笔计算**。近 730 天的每组有效交易给活跃 1、同行业 3、同阶段 2、同城 0、同行业且同阶段再加 5。近 180 天加 1。相同产业链环节加 1、具体应用场景加 2、付费客户类型加 1。年龄相对于截止日次日计算。
-2. **产品相似度**。使用同一套标签，去重并剔除软件、平台、机器人等泛词。同行业或识别为上下游时，产品分为 16 × 2 × 共有词数 ÷ 两边具体产品词数之和，保留两位小数。任一方缺少具体标签时产品分为 0。若各有两个具体词，共有一个，获得 8 分。不同语句表达同一产品时应先据原文统一标签，严禁为增加分数补写产品。
-3. **案例递减**。按单笔基础分 base 降序排列，按 100%、50%、25%、12.5% 依次折半。同分按事件编号稳定排序。权重之和小于 2。转载不增加案例，独立的不同轮次可分别计分。
-4. **机构加分**。上下游 6、同行业场景 3、同行业客户 2。最近出手在 90 天内加 2，91 至 365 天加 1。各取一次，不受案例折扣影响。
-5. **领投经历**。同行业且产品、具体场景或上下游存在关联时，明确领投加 4，联合领投加 2。仅同行业时分别加 1 或 0.5，跨行业、跟投、追投、独投及未注明角色均不加不扣。明确寻找领投时上述分值翻倍。只取最强一笔，不能据此推断当前意愿。后续报道补充角色时保留首次参投披露日 first_published，角色采用截止日内最明确的来源，冲突先核实。
+1. **Base per deal.** For each eligible event in 730 days, activity adds 1, sector overlap 3, matching stage 2, same city 0 and a combined sector and stage match another 5. Activity within 180 days adds 1. Shared value chain, application and paying customer type add 1, 2 and 1. Age is measured from the day after the cutoff.
+2. **Product.** Deduplicate concrete labels, dropping broad terms such as software, platform and robot. For a common sector or recognized supply-chain link, the score is 16 × twice the number of shared labels divided by the sum of both label counts, rounded to two decimals. Missing concrete labels on either side give zero. One shared label out of two on each side gives 8. Normalize synonyms using evidence.
+3. **Diminishing returns.** Sort each firm's deals by descending `base`, breaking ties by event ID. Weights start at 100% and halve each time, summing to less than 2. Reprints add no weight. Independent rounds may count separately.
+4. **Firm bonuses.** Supply-chain links add 6, same-sector application overlap 3 and same-sector customer overlap 2. The latest deal adds 2 within 90 days or 1 within 91–365 days. Each applies once without decay.
+5. **Leadership.** In the same sector with overlapping products, applications or linked supply chains, a lead adds 4 and a co-lead 2. A sector match alone earns 1 or 0.5. Other sectors, follow-ons, sole participation and unspecified roles earn zero. Double these values for an explicit lead request. Use only the strongest signal. Keep `first_published` for earliest participation and the clearest eligible source for the role. Resolve conflicting evidence first.
 
-counts 是原始命中次数，points 是折算后各项贡献，bonus_detail 是机构加分明细。evidence 展示基础分最高的三笔，weight 为折扣，contribution 为该笔贡献，lead_example 为最强领投证据。events 保存全部交易和来源。原始输入与 result.json 存在技能目录外以便复算。
+`counts` records raw hits, `points` their weighted contributions and `bonus_detail` firm bonuses. `evidence` shows up to three top cases with `weight` and `contribution`. `lead_example` stores the strongest lead evidence and `events` the deals and sources. Save the inputs and `result.json` together outside the skill for reproducibility.

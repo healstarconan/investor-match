@@ -21,9 +21,9 @@ def shortlist(data, internal=None):
     project = data["project"]
     firms = {item["id"]: item for item in data["institutions"]}
     if len(firms) != len(data["institutions"]) or not all(firms):
-        raise ValueError("机构 ID 不可重复或为空")
+        raise ValueError("Investor IDs must be unique and nonempty")
     if internal is not None and set(internal) - set(firms):
-        raise ValueError("内部复核表含有未匹配的机构 ID")
+        raise ValueError("Unmatched investor ID in private review")
     cases = {key: {} for key in firms}
     activity = {key: set() for key in firms}
     details = {key: {} for key in firms}
@@ -110,13 +110,14 @@ def shortlist(data, internal=None):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="按已核实的结构化资料生成机构初筛名单")
+    parser = argparse.ArgumentParser(description="Rank investors from verified structured evidence")
     parser.add_argument("input", type=Path)
-    parser.add_argument("--internal", type=Path, help="仅用于内部复核的外部 JSON 文件")
+    parser.add_argument("--internal", type=Path, help="Optional external file for an authorized private review")
     args = parser.parse_args()
     data = json.loads(args.input.read_text(encoding="utf-8"))
     checks = json.loads(args.internal.read_text(encoding="utf-8")) if args.internal else None
-    print(json.dumps(shortlist(data, checks), ensure_ascii=False, indent=2))
+    from report_language import localize
+    print(json.dumps(localize(shortlist(data, checks), data["project"]), ensure_ascii=False, indent=2))
 
 
 if __name__ == "__main__":

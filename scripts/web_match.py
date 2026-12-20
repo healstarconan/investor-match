@@ -2,10 +2,15 @@
 import argparse
 import json
 import sys
+import re
+import unicodedata
 from datetime import date, timedelta
 from pathlib import Path
 from urllib.parse import urlsplit
 from pipeline import run
+from language import normalize_role, normalize_tags
+from report_language import localize, use_english
+from signals import normalize_stage
 
 ROLES = ('领投','联合领投','跟投','参投','追投','独投','战略投资')
 
@@ -16,14 +21,40 @@ def role_priority(role):
     return 0 if role=='参投' else 1
 
 
+def round_key(value):
+    """Compare bilingual names without collapsing different tranches."""
+    token = unicodedata.normalize("NFKC", value or "").upper().strip()
+    token = token.replace("天使","ANGEL").replace("种子前","PRESEED").replace("种子","SEED")
+    token = token.replace("战略融资","STRATEGIC").replace("战略","STRATEGIC")
+    return re.sub(r"SERIES|ROUND|轮|[ _—-]", "", token)
+
+
 def plan(project):
     # Only explicit public search terms may leave the host.
     terms = project.get('terms', [])
     if not isinstance(terms,list) or not terms or not all(isinstance(t, str) and t.strip() for t in terms):
-        raise ValueError('请提取脱敏后的公开检索词 terms')
-    queries = [t + ' 融资 投资方 ' + project.get('stage','') for t in terms]
-    queries += [terms[0] + ' 投资机构 投资组合 ' + (project.get('stage') or '投资方向'),
-                project.get('city','') + ' ' + terms[0] + ' 创投 基金 投资案例']
+        raise ValueError('Supply public, redacted search terms in terms')
+    market = (project.get('market') or '').strip()
+    en = use_english(project.get('search_language'), ' '.join(terms))
+    stage = project.get('stage') or ''
+    normalized = normalize_stage(stage)
+    if en:
+        stage = {'种子前':'pre-seed','种子':'seed','天使':'angel','战略':'strategic'}.get(normalized,stage)
+        if normalized in list('ABCDEFGH'):
+            stage = 'Series ' + normalized
+        elif normalized.startswith('PRE'):
+            stage = 'Pre-' + normalized[3:]
+        funding,portfolio,focus,local = 'funding investors','venture capital portfolio','thesis','VC investments'
+    else:
+        stage = {'种子前':'种子前轮','种子':'种子轮','天使':'天使轮','战略':'战略轮'}.get(normalized,stage)
+        if normalized in list('ABCDEFGH'):
+            stage = normalized+'轮'
+        elif normalized.startswith('PRE'):
+            stage = 'Pre-'+normalized[3:]+'轮'
+        funding,portfolio,focus,local = '融资 投资方','投资机构 投资组合','投资方向','创投 基金 投资案例'
+    queries = [f'{market} {t} {funding} {stage}' for t in terms]
+    queries += [f'{market} {terms[0]} {portfolio} {stage or focus}',
+                f"{market or project.get('city','')} {terms[0]} {local}"]
     return list(dict.fromkeys(q.strip() for q in queries))
 
 
@@ -43,18 +74,18 @@ def score(project, articles):
     aliases = project.get('aliases',{})
     for alias, entry in aliases.items():
         if not usable(entry.get('source')) or not entry.get('brand') or entry['brand'] in aliases:
-            raise ValueError('品牌归并需要唯一名称与公开依据 '+alias)
+            raise ValueError('Brand aliases require unique names and evidence: '+alias)
 
     def canonical(name):
         return aliases.get(name,{}).get('brand',name)
 
     checks = {canonical(k):v for k,v in project.get('checks', {}).items()}
     if len(checks) != len(project.get('checks', {})):
-        raise ValueError('请先合并同一品牌的复核结论')
+        raise ValueError('Consolidate checks for the same investor')
 
     def firm(name, article):
         if not name.strip() or name != name.strip():
-            raise ValueError('请先统一机构名称并去掉首尾空格')
+            raise ValueError('Trim investor names and reject empty names')
         if name not in firms:
             check = checks.get(name, {})
             firms[name] = dict(id=name, name=name, source=article['source'],
@@ -75,7 +106,7 @@ def score(project, articles):
             continue
         if 'mandate' in a:
             f = firm(canonical(a['mandate']), a)
-            f.update(sectors=a['sectors'],source=a['source'])
+            f.update(sectors=normalize_tags(a['sectors']),source=a['source'])
             continue
         company = a['company']
         day = a.get('date') or a['published']
@@ -87,14 +118,15 @@ def score(project, articles):
             skip('窗口外交易')
             continue
         if date.fromisoformat(day) > date.fromisoformat(a['published']):
-            raise ValueError(f'第 {line} 条交易日晚于披露日')
+            raise ValueError(f'Record {line}: transaction after its disclosure')
         event = a['event'].strip()
         if not event or not a.get('description'):
-            raise ValueError(f'第 {line} 条缺少轮次编号或业务描述')
+            raise ValueError(f'Record {line}: missing event ID or description')
         pairs = []
         for role, names in a['investors'].items():
             if not isinstance(names,list):
-                raise ValueError('每个投资角色需要一个名称数组')
+                raise ValueError('Each role must map to a list of investor names')
+            role = normalize_role(role)
             if role not in ROLES:
                 skip('未计入直接投资：'+role+' '+ '、'.join(names))
                 continue
@@ -104,28 +136,28 @@ def score(project, articles):
             continue
         if event not in events:
             for key, old in events.items():
-                if (old['company_id'] == company and old.get('stage') == a.get('stage')
+                if (old['company_id'] == company and round_key(old.get('stage')) == round_key(a.get('stage'))
                         and not a.get('separate_round')):
-                    raise ValueError(f'{key} 与 {event} 企业及轮次相同，请复核并共用 event 或标明 separate_round')
+                    raise ValueError(f'{key} and {event} appear to be the same round. Merge their event IDs or confirm separate_round')
             row = {k:a[k] for k in ('description','stage','tags','dims','city') if k in a}
             row.update(company_id=company,name=company,event=event,investors=[],proofs={},
                        published=a['published'],source=a['source'])
             events[event] = row
             sources[event] = dict(articles=[],dates=set())
         r, s = events[event], sources[event]
-        if company != r['company_id'] or a.get('stage') != r.get('stage'):
-            raise ValueError('同一 event 的企业或轮次不一致，请拆分或复核 '+event)
+        if company != r['company_id'] or round_key(a.get('stage')) != round_key(r.get('stage')):
+            raise ValueError('Inconsistent company or funding round for event '+event)
         if a.get('date'):
             if a.get('date_source'):
                 s['date_source'] = a['date_source']
             s['dates'].add(day)
             if len(s['dates']) > 1:
-                raise ValueError('交易日期冲突，请复核 '+event)
+                raise ValueError('Conflicting transaction dates for '+event)
         if a['published'] < r['published']:
             r.update(published=a['published'],source=a['source'])
         r['date'] = next(iter(s['dates']),r['published'])
         if r['date'] > r['published']:
-            raise ValueError('交易日与最早披露日期矛盾 '+event)
+            raise ValueError('Transaction date after the earliest publication for '+event)
         if a.get('direct_competitor'):
             r['direct_competitor'] = True
         if a['source'] not in s['articles']:
@@ -138,9 +170,9 @@ def score(project, articles):
                 r['investors'].append(name)
             elif (role in ('跟投','追投') and proof['role'] in ('领投','联合领投')) or (
                     proof['role'] in ('跟投','追投') and role in ('领投','联合领投')):
-                raise ValueError('领投与跟投记录冲突，请核对 '+event+' '+name)
+                raise ValueError('Conflicting lead and follow roles: '+event+' '+name)
             elif role_priority(role)==role_priority(proof['role'])==2 and proof['role']!=role:
-                raise ValueError('领投与联合领投口径不一致，请复核 '+event+' '+name)
+                raise ValueError('Conflicting lead and co-lead roles: '+event+' '+name)
             # Store the earliest participation separately from later role evidence.
             first = min(a['published'], proof['first_published']) if proof else a['published']
             if (not proof or role_priority(role)>role_priority(proof['role']) or
@@ -169,7 +201,7 @@ def score(project, articles):
     selected = [x for x in out['ranked'] if x['id'] not in leads]
     selected.sort(key=lambda x:(-x['score'],x['name']))
     if not isinstance(project.get('limit',5),int) or project.get('limit',5)<1:
-        raise ValueError('limit 必须是正整数')
+        raise ValueError('limit must be a positive integer')
     rank = 0
     for i,item in enumerate(selected):
         if not i or item['score'] != selected[i-1]['score']:
@@ -181,11 +213,11 @@ def score(project, articles):
     if out['shortlist']:
         last = out['shortlist'][-1]['rank']
         out['tied_at_limit'] = [x['name'] for x in selected[len(out['shortlist']):] if x['rank']==last]
-    return out
+    return localize(out, project)
 
 
 if __name__ == '__main__':
-    p = argparse.ArgumentParser(description='从宿主联网检索结果生成投资机构排序')
+    p = argparse.ArgumentParser(description='Rank investors using host-verified public web evidence')
     p.add_argument('project',type=Path)
     p.add_argument('articles',nargs='?',type=Path)
     args = p.parse_args()
@@ -198,4 +230,4 @@ if __name__ == '__main__':
             output = dict(queries=plan(project))
         print(json.dumps(output,ensure_ascii=False,indent=2))
     except (ValueError,KeyError,TypeError,OSError) as exc:
-        sys.exit('请检查公开输入文件：'+str(exc))
+        sys.exit('Check your public inputs: '+str(exc))

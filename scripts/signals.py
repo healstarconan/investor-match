@@ -3,6 +3,7 @@ import re
 import unicodedata
 
 import history
+from language import business_terms, normalize_dims, normalize_tags
 
 # Each link needs both a specific end market and complementary technical roles.
 # The link establishes possible relevance, never a supplier/customer relationship.
@@ -32,35 +33,41 @@ GENERIC = {"材料","系统","软件","平台","设备","制造","检测","服�
 
 def normalize_stage(raw):
     text = unicodedata.normalize("NFKC",raw or "").upper()
+    text = re.sub(r"[‐‑–—]", "-", text)
+    text = re.sub(r"\bA\s+(?=PRE|SEED|SERIES|STRATEGIC|DEBT)", "", text)
     text = re.sub(r"(?<![A-Z])PRE[ _-]*(SEED|IPO)(?![A-Z])",r"PRE\1",text)
-    text = re.sub(r"\bSERIES\s*", "", text)
+    text = re.sub(r"\bSERIES[ _-]*", "", text)
     text = re.sub(r"(?<![A-Z])PRE[ _-]+(?=[A-H](?![A-Z]))","PRE",text)
     labels = set(re.findall(r"(?<![A-Z])(?:PREIPO|PRESEED|SEED|ANGEL|(?:PRE)?[A-H])(?![A-Z])|天使|种子",text))
     labels = {{"SEED":"种子","ANGEL":"天使","PRESEED":"种子前"}.get(x,x) for x in labels}
     if "种子前" in text:
         labels.discard("种子")
         labels.add("种子前")
-    if "多阶段" in text:
+    if "多阶段" in text or re.search(r"\b(?:MULTI|MULTIPLE)[ -]?STAGES?\b", text):
         return "多阶段"
     if len(labels)>1:
         return "多阶段"
     if labels:
         return labels.pop()
-    if "战略" in text:
+    if "战略" in text or re.search(r"\bSTRATEGIC\b", text):
         return "战略"
-    return "债权或混合" if "债" in text else ""
+    return "债权或混合" if "债" in text or re.search(r"\b(?:DEBT|HYBRID)\b", text) else ""
 
 def annotate(row):
     text = row.get("description") or ""
     text = re.sub(r"[^，。；]*(?:团队来自|曾任职|曾就职|毕业于|此前供职)[^，。；]*","",text)
     text = re.sub(r"(交易|客服|聊天|炒股)机器人","软件",text)
+    text = business_terms(text)
     dims = history.dimensions(text)
+    if "测试工具" in text:
+        dims["产品"].append("测试工具")
+    supplied = normalize_dims(row.get("dims",{}))
     # An institution mentioned in a bio or a pilot is not a paying customer.
     dims["客户"] = []
     for k in history.DIMENSIONS:
-        if k in row.get("dims",{}):
-            dims[k]=sorted(set(row["dims"][k]))
-    if "场景" not in row.get("dims",{}):
+        if k in supplied:
+            dims[k]=supplied[k]
+    if "场景" not in supplied:
         dims["场景"]=sorted(set(dims["场景"]) | {k for k,v in SCENES.items() if re.search(v,text)})
     links={}
     for label,market,up,down in LINKS:
@@ -68,7 +75,8 @@ def annotate(row):
             a,b=bool(re.search(up,text)),bool(re.search(down,text))
             if a != b:
                 links[label]="上游" if a else "下游"
-    return dict(row,stage=normalize_stage(row.get("stage")),tags=sorted(set(row.get("tags",history.tags(text)))),
+    tags = normalize_tags(row["tags"]) if "tags" in row else sorted(history.tags(text))
+    return dict(row,stage=normalize_stage(row.get("stage")),tags=tags,
                 dims=dims,city=row.get("city",""),links=links)
 
 def compare(a,b):

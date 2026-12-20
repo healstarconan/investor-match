@@ -1,4 +1,4 @@
 interface:
-  display_name: "Seedlist 投资机构匹配"
-  short_description: "联网核查公开融资，按案例和阶段评分，筛选适合接洽的投资机构"
-  default_prompt: "用 $investor-match 根据我的公司简介和融资计划，联网找可比融资案例，运行评分脚本，给出有出处的机构排名和待核问题。"
+  display_name: "Investor Match"
+  short_description: "Rank investors using public deals and explain each match"
+  default_prompt: "Use $investor-match to research investors for my startup, score comparable deals, and show a ranked shortlist with sources and open questions."
