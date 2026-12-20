@@ -70,6 +70,41 @@ class RankingTests(unittest.TestCase):
         self.assertGreater(second - first, third - second)
         self.assertGreater(first, second - first)
 
+    def test_same_company_decay(self):
+        best = deal(2, role='领投')
+        prior = dict(deal(1), company=best['company'], stage='种子轮', published='2026-03-01')
+        later = dict(deal(3), company=best['company'], stage='Pre-A轮', published='2026-04-25')
+        item = score(PROJECT,[later,best,prior])['ranked'][0]
+        rows = item['evidence']
+        self.assertEqual([r['event'] for r in rows],['E2','E1','E3'])
+        self.assertEqual([r['company_weight'] for r in rows],[1,.2,.04])
+        self.assertEqual([r['weight'] for r in rows],[1,.1,.01])
+        self.assertEqual(item['evidence_quality']['companies'],1)
+        self.assertEqual(item['activity'],3)
+        self.assertEqual(item['lead_count'],1)
+        self.assertEqual(item['bonus_detail'],score(PROJECT,[best])['ranked'][0]['bonus_detail'])
+        self.assertEqual(item['score'],scores([prior,later,best,prior])['甲'])
+        self.assertEqual(item['score'],round(sum(r['contribution'] for r in rows)+item['bonus'],4))
+
+    def test_repeat_does_not_displace_stronger_independent_evidence(self):
+        best = deal(1)
+        repeat = dict(deal(2),company=best['company'],stage='Pre-A轮')
+        distinct = deal(3,product='控制器')
+        item = score(PROJECT,[best,repeat,distinct])['ranked'][0]
+        rows = item['evidence']
+        self.assertEqual([r['event'] for r in rows],['E1','E3','E2'])
+        self.assertGreater(rows[2]['base'],rows[1]['base'])
+        self.assertEqual([r['weight'] for r in rows],[1,.5,.05])
+        self.assertAlmostEqual(item['score']-scores([best,distinct])['甲'],rows[2]['contribution'])
+
+    def test_discount_is_per_firm_and_company(self):
+        shared = dict(deal(2),company='示例企业1',stage='Pre-A轮',investors={'参投':['甲','乙']})
+        by_name = {r['name']:r for r in score(PROJECT,[deal(1),shared])['ranked']}
+        self.assertEqual(by_name['甲']['evidence'][1]['weight'],.1)
+        self.assertEqual(by_name['乙']['evidence'][0]['weight'],1)
+        cases = [deal(i) for i in range(3)]
+        self.assertEqual([r['weight'] for r in score(PROJECT,cases)['ranked'][0]['evidence']],[1,.5,.25])
+
     def test_reprints(self):
         first = deal(1, role='领投')
         repost = dict(first, published='2026-04-20', source='https://press.example.org/reprint')

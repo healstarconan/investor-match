@@ -27,10 +27,18 @@ Live results link to the underlying disclosures. The report follows your languag
 ## How the shortlist is built
 
 - The assistant searches for comparable financings, adjacent products, and published investment mandates in the target market. It reads the sources and records investor roles.
-- The scorer merges duplicate reports of a round and checks the last 730 days of deals. It compares products, stages, use cases, and customer types. Each additional deal carries half the weight of the preceding one, starting with the closest match.
+- The scorer merges duplicate reports of a round and checks the last 730 days of deals. It compares products, stages, use cases, and customer types. For each portfolio company, the strongest match keeps its base score. The next two retain 20% and 4% before the scorer reorders all deals and halves the weight at each position. A second round in one company can therefore carry at most 10% weight.
 - A documented lead gets more credit than a co-lead. If you explicitly want a lead, that bonus doubles. A possible competitor investment or ambiguous identity goes to review.
 
 Scores rank the evidence found in one search. Public disclosures vary by market and may omit a fund’s current mandate, check size, or capital available. The skill does not contact investors. Use a public-safe description and leave confidential details out of public issues.
+
+Fit uses relevant transactions only. Neighboring stages receive partial credit. Evidence coverage (0–4) is shown separately and never breaks a tie.
+
+## From a financing announcement to a pitch
+
+For comparable companies, the assistant traces the preceding disclosed round and checks who invested again. For each shortlisted firm it verifies the relevant professional's current position and finds the official pitch email or form. A quote supports an attribution as a spokesperson only. Unconfirmed details stay blank.
+
+The host performs these searches using `followup_queries`. Re-run the scorer with the additional source records to get `round_history` and `outreach`. Only newly supported deals can add investment evidence. Contact availability has no effect on the score.
 
 ## Reproduce a run
 
@@ -52,6 +60,8 @@ For a curated `history` file, try `python3 -B scripts/match.py assets/verified.e
 python3 -B test_language.py
 python3 -B test_web_match.py
 python3 -B test_ranking.py
+python3 -B test_p0.py
+python3 -B test_outreach.py
 python3 -B test_pipeline.py
 ```
 

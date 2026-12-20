@@ -4,6 +4,8 @@ import re
 from language import english_label
 
 LABELS = {
+    '相邻轮次':'adjacent stage', '待补证':'Missing', '基础':'Basic',
+    '中等':'Moderate', '较充分':'Substantial',
     '触发排除条件': 'Excluded by a hard constraint',
     '请核实是否存在直接竞争关系': 'Check for direct competition',
     '内部确认缺失或已过期': 'Missing or expired internal review',
@@ -70,7 +72,7 @@ def localize(data, project):
             if field in ('aliases','commercial'):
                 return x
             return {k:render(v,k) for k,v in x.items()}
-        if isinstance(x,str) and field in ('basis','check','reason','role','date_basis',
+        if isinstance(x,str) and field in ('basis','check','reason','role','date_basis','level',
                                             'tags','products','stage','sectors','chain'):
             return label(x)
         return x

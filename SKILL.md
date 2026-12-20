@@ -1,6 +1,6 @@
 ---
 name: investor-match
-description: Find investors for a startup from a company description and fundraising goals. Use the host's web search and local Python scoring to research comparable deals, rank venture firms, and explain the evidence behind each suggestion. Use for founder outreach planning, investor research, and fundraising shortlists.
+description: Find investors for a startup from a company description and fundraising goals. Use the host's web search and local Python scoring to research comparable deals, rank venture firms, trace earlier investors, match individual investment professionals, and verify official pitch submission channels. Use for founder outreach planning, investor research, and fundraising shortlists.
 ---
 
 # Investor Match
@@ -28,7 +28,7 @@ Use public evidence. Do not read workspace deal databases, contacts, private not
 
 3. Run the returned `queries` with the host's web search. Search for comparable products, adjacent businesses, stage and market fit, and stated investment mandates. Try synonyms, local names, and portfolio companies when coverage is thin. Check leadership history if relevant.
 4. Read each source. Prefer company announcements, investor disclosures and regulatory filings. Use reputable reporting that identifies actual participants. Never mark a snippet, inaccessible article, or unsupported attribution as verified. Separate direct investors from parent companies, fund managers, LPs and advisers. Combine brands only with evidence. A common brand alone does not establish a legal entity or shared GP.
-5. Write one record per source per round to `articles.jsonl`. Reuse an event ID for repeated reports. Count inseparable multi-round announcements once. Flag competing investments, explicit restrictions, contradictory claims and unresolved identities. Compare check sizes only for the same currency and units.
+5. Write one record per source per round to `articles.jsonl`. Reuse an event ID for repeated reports. Count inseparable multi-round announcements once. Record source_type only for verified issuer, investor or filing evidence. Set original_source to the original URL for a known reprint. Flag competing investments, explicit restrictions, contradictory claims and unresolved identities. Compare check sizes only for the same currency and units.
 
 ## Score and check
 
@@ -38,9 +38,17 @@ python3 -B scripts/web_match.py "$WORK/project.json" "$WORK/articles.jsonl" > "$
 
 Inspect `ignored` and `unmatched_checks`. Recheck the leaders and ties against official portfolios, stage preferences, and possible competitors. Update facts and rerun when supported by new evidence. Resolve contradictions or hold the claim for review. Never assign scores manually, reorder the results, or change inputs to obtain a preferred rank.
 
+## Trace the previous round and verify outreach
+
+1. Use the host to run relevant `followup_queries`. Prioritize close comparables that raised a later round. Read the prior announcement and the funding timeline. Record each new deal once and add a `round_link` only for a supported sequence. Never infer an investor's participation from a different round. Keep the target anonymous. Re-score to finalize the list.
+2. For each finalist and tie, look up the firm's public team page and the specific deal. Compare each person's documented remit with the product and customers. Verify their current affiliation. Distinguish a named deal team member from a spokesperson or a sector specialist. Keep unsupported names out.
+3. Open the firm's official submission page and verify its rendered destination. Record only an explicitly designated BP email or working pitch form. No inferred addresses, private details, press inboxes, or generic contact pages. Never upload, submit, or send anything.
+4. Append the verified `person` and `bp` rows in the field guide and run the same command again. These records and links do not add points. If verification fails, leave the field empty and say what is missing. Stop after checking the sources. Unresolved searches are leads for a future update.
+
 ## Deliver the shortlist
 
 - Summarize the project, investor market, cutoff, source coverage and number of eligible events. Follow `shortlist`, which defaults to five firms. Preserve `rank` ties and disclose names and scores in `tied_at_limit`. Alphabetical order carries no preference.
-- For each firm, give the score, a dated comparable deal with a direct link, the strongest overlap, one material difference and a useful first question. Use `ranked` fields `points`, `evidence`, and `institution_source`. Distinguish product overlap from shared applications. Use `lead_example` for any leadership claim. Scores describe relative fit in this sample. They carry no percentage or funding-probability interpretation.
+- For each firm, give the score, a dated comparable deal with a direct link, the strongest overlap, one material difference and a useful first question. Use `ranked` fields `points`, `evidence`, and `institution_source`. Report evidence_quality separately as coverage out of four. Explain missing confirmation, never use it to rerank. When a firm backed one company in multiple rounds, report the number of distinct companies and explain the reduced contribution using `company_weight` and final `weight`. Use latest for relevant activity and overall_latest only for general activity. Distinguish product overlap from shared applications. Use `lead_example` for any leadership claim. Scores describe relative fit in this sample. They carry no percentage or funding-probability interpretation.
+- Show `round_history` with the two round labels, earlier investors, disclosed repeat investors and source links. Only `previous` means the immediately preceding disclosed round. For each finalist, use `outreach` to give the best-supported name, title, fit, evidence type, official channel and verification date. Link to both the role evidence and the submission page. Keep other eligible contacts separate from the top list.
 - Keep `leads` and `review` separate. Never recommend `blocked` firms. Disclose missing evidence on geography, current capacity, check size, or willingness to lead. Ask at most one follow-up if the answer could materially change the ranking.
 - Without search, use public evidence explicitly supplied by the user or return a search plan. Without Python, present verified examples and disclose that scoring was unavailable. Never populate a real shortlist with demo data.

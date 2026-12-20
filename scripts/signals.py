@@ -43,6 +43,8 @@ def normalize_stage(raw):
     if "种子前" in text:
         labels.discard("种子")
         labels.add("种子前")
+    if re.search(r"(?:[A-H][0-9+]*|ANGEL|SEED|天使|种子)(?:轮| ROUND)?(?:\s*(?:及|、|和|与|/|&|AND)\s*)(?:[A-H](?![A-Z])|ANGEL|SEED|天使|种子)",text):
+        return "多阶段"
     if "多阶段" in text or re.search(r"\b(?:MULTI|MULTIPLE)[ -]?STAGES?\b", text):
         return "多阶段"
     if len(labels)>1:

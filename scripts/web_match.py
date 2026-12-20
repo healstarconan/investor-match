@@ -8,6 +8,7 @@ from datetime import date, timedelta
 from pathlib import Path
 from urllib.parse import urlsplit
 from pipeline import run
+from outreach import enrich
 from language import normalize_role, normalize_tags
 from report_language import localize, use_english
 from signals import normalize_stage
@@ -24,6 +25,7 @@ def role_priority(role):
 def round_key(value):
     """Compare bilingual names without collapsing different tranches."""
     token = unicodedata.normalize("NFKC", value or "").upper().strip()
+    token = re.sub(r"[‐‑–—]", "-", token).removesuffix("融资")
     token = token.replace("天使","ANGEL").replace("种子前","PRESEED").replace("种子","SEED")
     token = token.replace("战略融资","STRATEGIC").replace("战略","STRATEGIC")
     return re.sub(r"SERIES|ROUND|轮|[ _—-]", "", token)
@@ -55,6 +57,14 @@ def plan(project):
     queries = [f'{market} {t} {funding} {stage}' for t in terms]
     queries += [f'{market} {terms[0]} {portfolio} {stage or focus}',
                 f"{market or project.get('city','')} {terms[0]} {local}"]
+    previous = 'previous round first investors' if en else '上一轮融资 早期投资人'
+    later = {'种子前':('seed','种子轮'), '种子':('angel','天使轮'), '天使':('Pre-A','Pre-A轮')}
+    for current, following in zip('ABCDEFG','BCDEFGH'):
+        later[current] = ('Series '+following,following+'轮')
+    for current in 'ABCDEFGH':
+        later['PRE'+current] = ('Series '+current,current+'轮')
+    next_stage = later.get(normalized, ('',''))[0 if en else 1]
+    queries.append(f'{market} {terms[0]} {next_stage} {previous}')
     return list(dict.fromkeys(q.strip() for q in queries))
 
 
@@ -95,6 +105,7 @@ def score(project, articles):
                     firms[name][key] = check[key]
         return firms[name]
 
+    extra = []
     for line, a in enumerate(articles, 1):
         def skip(reason):
             ignored.append(dict(record=line,reason=reason))
@@ -103,6 +114,9 @@ def score(project, articles):
             continue
         if not a.get('published') or date.fromisoformat(a['published']) > cutoff:
             skip('缺少披露日或晚于截止日')
+            continue
+        if a.get('kind') in ('round_link','person','bp'):
+            extra.append((line,a))
             continue
         if 'mandate' in a:
             f = firm(canonical(a['mandate']), a)
@@ -173,6 +187,16 @@ def score(project, articles):
                 raise ValueError('Conflicting lead and follow roles: '+event+' '+name)
             elif role_priority(role)==role_priority(proof['role'])==2 and proof['role']!=role:
                 raise ValueError('Conflicting lead and co-lead roles: '+event+' '+name)
+            # Attach only sources that explicitly name this investor in this round.
+            refs = proof['references'] if proof else []
+            ref = dict(url=a['source'],published=a['published'],role=role,
+                       source_type=a.get('source_type','unspecified'))
+            if a.get('original_source'):
+                if not usable(a['original_source']):
+                    raise ValueError('Invalid original source for '+event)
+                ref['original_source'] = a['original_source']
+            if ref not in refs:
+                refs.append(ref)
             # Store the earliest participation separately from later role evidence.
             first = min(a['published'], proof['first_published']) if proof else a['published']
             if (not proof or role_priority(role)>role_priority(proof['role']) or
@@ -180,7 +204,7 @@ def score(project, articles):
                      (a['published'],a['source']) < (proof['published'],proof['source']))):
                 r['proofs'][name] = dict(source=a['source'],published=a['published'],
                                          role=role,reported_as=original)
-            r['proofs'][name]['first_published'] = first
+            r['proofs'][name].update(first_published=first, references=refs)
 
     data = dict(project=target,history=list(events.values()),institutions=list(firms.values()),
                 blocked=[canonical(n) for n in project.get('blocked',[])])
@@ -207,12 +231,15 @@ def score(project, articles):
         if not i or item['score'] != selected[i-1]['score']:
             rank = i+1
         item['rank'] = rank
-    out['shortlist'] = [dict(rank=x['rank'],name=x['name'],score=x['score'],basis=x['basis'])
+    out['shortlist'] = [dict(rank=x['rank'],name=x['name'],score=x['score'],basis=x['basis'],
+                              evidence_quality=x['evidence_quality'])
                         for x in selected[:project.get('limit',5)]]
     out['tied_at_limit'] = []
     if out['shortlist']:
         last = out['shortlist'][-1]['rank']
         out['tied_at_limit'] = [x['name'] for x in selected[len(out['shortlist']):] if x['rank']==last]
+    conflicts = {r['name'] for r in events.values() if r.get('direct_competitor')}
+    enrich(out, project, extra, canonical, cutoff, usable, conflicts)
     return localize(out, project)
 
 
