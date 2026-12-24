@@ -108,3 +108,30 @@ class PublicRankingTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+class DiscoveryTests(unittest.TestCase):
+    def test_only_public_names_in_plan(self):
+        from web_match import plan
+        q=plan(dict(PROJECT,description='Secret-Startup',terms=['robotics'],public_peers=['Demo Robotics'],public_firms=['Demo Fund']))
+        self.assertTrue(any('Demo Robotics' in s for s in q))
+        self.assertTrue(any('Demo Fund' in s for s in q))
+        self.assertFalse(any('Secret-Startup' in s for s in q))
+
+    def test_no_sector_only_recommendation(self):
+        other=dict(DEAL,description='Robotics',dims=dict(product=['gripper']))
+        out=score(PROJECT,[other])
+        self.assertEqual(out['shortlist'],[])
+        self.assertEqual(out['leads'][0]['name'],'Fund A')
+        self.assertTrue(out['coverage_check']['needs_more_research'])
+
+    def test_one_deal_is_not_five_comparables(self):
+        out=score(PROJECT,[dict(DEAL,investors={'participated':list('ABCDE')})])
+        self.assertEqual(out['coverage_check']['distinct_comparables'],1)
+        self.assertTrue(out['coverage_check']['needs_more_research'])
+        self.assertEqual(out['shortlist'][0]['match_proof']['source'],DEAL['source'])
+
+    def test_stage_gap_redirects_research(self):
+        deals=[dict(DEAL,stage='Series B',company=f'Company {i}',event=str(i),investors={'lead':[f'Fund {i}']}) for i in range(5)]
+        out=score(PROJECT,deals)
+        self.assertEqual(out['coverage_check']['same_stage_proofs'],0)
+        self.assertTrue(out['coverage_check']['needs_more_research'])

@@ -4,7 +4,7 @@
 
 给 AI 助手一段公司简介，就能看到值得先聊的投资机构、各自投过的相关项目，以及第一次沟通时值得问的问题。
 
-[下载 investor-match.zip](https://github.com/healstarconan/investor-match/releases/latest/download/investor-match.zip) · [版本记录](https://github.com/healstarconan/investor-match/releases) · [反馈问题](https://github.com/healstarconan/investor-match/issues)
+[下载 investor-match.zip](https://github.com/conanself/investor-match/releases/latest/download/investor-match.zip) · [版本记录](https://github.com/conanself/investor-match/releases) · [反馈问题](https://github.com/conanself/investor-match/issues)
 
 ## 直接试一次
 
@@ -26,6 +26,7 @@
 
 ## 名单怎么产生
 
+- 推荐名单要求有相近产品或具体应用场景的交易依据。只有行业或上下游关系的机构保留为研究线索。机构数与可比企业数分别统计。
 - 助手在目标市场查找同类企业融资、上下游项目和机构公开投资方向，阅读原文，核实各家机构在当轮的角色。
 - 评分脚本合并同轮的多篇报道，比较近 730 天的投资案例。重点看产品、阶段、使用场景和客户类型。同一家企业按匹配度保留最强一轮，第二、第三轮先分别按 20%、4% 折算。再将全部案例按折后分数排序，权重逐笔减半。因此同一企业第二强的案例最终权重最多为 10%。
 - 有明确领投记录的机构比联合领投获得更多加分。明确提出要找领投方时，这项加分翻倍。可能投资过直接竞品、名称存在歧义的机构单列待核。

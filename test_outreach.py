@@ -8,8 +8,8 @@ from web_match import score, round_key, plan
 
 DAY = '2026-10-21'
 PROJECT = dict(description='PrivateCo simulation for robotics', company_id='PrivateCo',
-               as_of=DAY, tags=['Robotics'], stage='Angel', terms=['robot simulation'])
-ROUND = dict(company='Harbor',event='a',stage='Seed',description='Robotics',
+               as_of=DAY, dims=dict(product=['simulation']), tags=['Robotics'], stage='Angel', terms=['robot simulation'])
+ROUND = dict(company='Harbor',event='a',stage='Seed',description='Robotics',dims=dict(product=['simulation']),
              investors={'lead':['Sea VC'],'FA':['Advisors']},tags=['Robotics'],
              verified=True,published='2026-01-07',source='https://news.example.org/1')
 NEXT = dict(ROUND,event='b',stage='Angel',published='2026-07-08',

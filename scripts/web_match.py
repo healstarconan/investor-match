@@ -64,6 +64,17 @@ def plan(project):
     for current in 'ABCDEFGH':
         later['PRE'+current] = ('Series '+current,current+'轮')
     next_stage = later.get(normalized, ('',''))[0 if en else 1]
+    for t in terms[:3]:
+        angle = 'competitors alternatives venture backed' if en else '同类产品 竞品 获投'
+        queries.append(f'{market} {t} {angle}')
+    for key, angle in [('public_peers','funding round led by' if en else '融资 历轮 领投 跟投'),
+                       ('public_firms','portfolio investments' if en else '官网 已投案例')]:
+        names = project.get(key, [])
+        if not isinstance(names,list) or not all(isinstance(n,str) and n.strip() for n in names):
+            raise ValueError(key+' requires public names')
+        for name in names[:30]:
+            topic = terms[0] if key=='public_firms' else ''
+            queries.append(' '.join(filter(None,(market,name.strip(),topic,angle))))
     queries.append(f'{market} {terms[0]} {next_stage} {previous}')
     return list(dict.fromkeys(q.strip() for q in queries))
 
@@ -222,6 +233,14 @@ def score(project, articles):
             item['check'] = reason
     out['unmatched_checks'] = sorted((set(checks)|set(data['blocked'])) - firms.keys())
     leads = {x['id'] for x in out['leads']}
+    for item in out['ranked']:
+        comparable = next((c for c in item['evidence'] if c['sectors'] and
+                           (c['overlap'].get('产品') or c['overlap'].get('场景'))), None)
+        if comparable:
+            item['match_proof'] = {k:comparable[k] for k in ('company','date','source','overlap','role','stage')}
+        elif item['id'] not in leads:
+            out['leads'].append(item)
+            leads.add(item['id'])
     selected = [x for x in out['ranked'] if x['id'] not in leads]
     selected.sort(key=lambda x:(-x['score'],x['name']))
     if not isinstance(project.get('limit',5),int) or project.get('limit',5)<1:
@@ -232,13 +251,26 @@ def score(project, articles):
             rank = i+1
         item['rank'] = rank
     out['shortlist'] = [dict(rank=x['rank'],name=x['name'],score=x['score'],basis=x['basis'],
-                              evidence_quality=x['evidence_quality'])
+                              evidence_quality=x['evidence_quality'],match_proof=x['match_proof'])
                         for x in selected[:project.get('limit',5)]]
+    out['coverage_check'] = dict(eligible_firms=len(selected), verified_events=len(events),
+                                 needs_more_research=len(selected)<min(5,project.get('limit',5)),
+                                 sources=len({a for e in sources.values() for a in e['articles']}))
     out['tied_at_limit'] = []
     if out['shortlist']:
         last = out['shortlist'][-1]['rank']
         out['tied_at_limit'] = [x['name'] for x in selected[len(out['shortlist']):] if x['rank']==last]
     conflicts = {r['name'] for r in events.values() if r.get('direct_competitor')}
+    out['coverage_check']['distinct_comparables'] = len({x['match_proof']['company'] for x in selected})
+    out['coverage_check']['shortlist_comparables'] = len({x['match_proof']['company'] for x in out['shortlist']})
+    if len(out['shortlist'])>1 and out['coverage_check']['shortlist_comparables']==1:
+        out['coverage_check']['needs_more_research']=True
+    stage=out['profile']['stage']
+    if stage and stage not in ('多阶段','债权或混合'):
+        matched=sum(x['match_proof']['stage']==stage for x in out['shortlist'])
+        out['coverage_check']['same_stage_proofs']=matched
+        if not matched:
+            out['coverage_check']['needs_more_research']=True
     enrich(out, project, extra, canonical, cutoff, usable, conflicts)
     return localize(out, project)
 

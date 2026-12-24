@@ -4,7 +4,7 @@
 
 Give your AI assistant a short company description. Get a shortlist of investors, the deals that make each one relevant, and a question to ask before sending your pitch.
 
-[Download investor-match.zip](https://github.com/healstarconan/investor-match/releases/latest/download/investor-match.zip) · [Releases](https://github.com/healstarconan/investor-match/releases) · [Report an issue](https://github.com/healstarconan/investor-match/issues)
+[Download investor-match.zip](https://github.com/conanself/investor-match/releases/latest/download/investor-match.zip) · [Releases](https://github.com/conanself/investor-match/releases) · [Report an issue](https://github.com/conanself/investor-match/issues)
 
 ## Try it
 
@@ -26,6 +26,7 @@ Live results link to the underlying disclosures. The report follows your languag
 
 ## How the shortlist is built
 
+- Only deals with shared products or specific applications qualify for the shortlist. Sector and supply-chain connections stay in research leads. The report separates investor count from the number of distinct comparable companies.
 - The assistant searches for comparable financings, adjacent products, and published investment mandates in the target market. It reads the sources and records investor roles.
 - The scorer merges duplicate reports of a round and checks the last 730 days of deals. It compares products, stages, use cases, and customer types. For each portfolio company, the strongest match keeps its base score. The next two retain 20% and 4% before the scorer reorders all deals and halves the weight at each position. A second round in one company can therefore carry at most 10% weight.
 - A documented lead gets more credit than a co-lead. If you explicitly want a lead, that bonus doubles. A possible competitor investment or ambiguous identity goes to review.
