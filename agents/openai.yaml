@@ -1,4 +1,4 @@
 interface:
   display_name: "Investor Match"
-  short_description: "Match investors, trace earlier rounds and find pitch channels"
-  default_prompt: "Use $investor-match to research investors for my startup, score comparable deals, and show a sourced shortlist with earlier investors, relevant investment professionals and official pitch channels."
+  short_description: "Find investors with a reason and a sourced deal for each"
+  default_prompt: "Use $investor-match to suggest investors for my startup. Give one short reason and one linked financing example per firm. Flag any material uncertainty."

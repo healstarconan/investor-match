@@ -1,8 +1,8 @@
-# Web research and scoring
+# Public sources and report export
 
 English | [简体中文](web.zh-CN.md)
 
-The assistant creates two UTF-8 files outside the skill directory. The host provides web search. Scoring uses Python's standard library and needs no database or search API key. The fictional URLs below intentionally fail source checks.
+The assistant creates two UTF-8 files outside the skill directory. The host provides web search. The skill uses Python's standard library and needs no database or search API key. The fictional URLs below intentionally fail source checks.
 
 ## project.json
 
@@ -28,7 +28,7 @@ The assistant creates two UTF-8 files outside the skill directory. The host prov
 ```
 
 - **Report and search.** Set `language` to `en` or `zh-CN` for output labels. If omitted, the script infers it from the description. Set `market` to the target investor region in the search language. Use `search_language` to choose English or Simplified Chinese query suffixes. Extract `terms` as a nonempty array of public phrases in that market's language. Translate full queries as needed for other markets. Disclose only public terms, location and stage. Omit sensitive locations. A startup's `city` is separate from the target investor market.
-- Optional `public_peers` and `public_firms` lists expand search queries only. Enter public names, never the target. They confer no points. Inspect `coverage_check` for concentration and stage gaps. Read each `match_proof` before reporting.
+- Optional `public_peers` and `public_firms` lists expand search queries only. Enter public names, never the target. Inspect `coverage_check` for concentration and stage gaps. Read each `match_proof` before reporting.
 - **Scope.** `as_of` is inclusive and defaults to the local date. Use YYYY-MM-DD throughout. `limit` defaults to 5. Use the same `company_id` as the target's `company` in reports to exclude its own deals. Use a stable code for confidential names.
 - **Financing.** Set `ticket` only for a single investor's target check and `seeking_lead` only for an explicit lead request. Use base currency units consistently. Historical deals do not establish current capacity.
 - **Vocabulary.** Keep sector tags and dimensions consistent across target and deals. Reuse exactly the same terms for specialized concepts beyond the built-in vocabulary. Missing labels can trigger keyword extraction. Use an empty array for a dimension checked but unknown. A customer's product is distinct from the startup's product. Do not infer payment from a pilot.
@@ -51,7 +51,7 @@ Use one JSON object per line. Set `verified` to true only after reading the sour
 
 ## Follow-up records in articles.jsonl
 
-After the initial run use public company names and the short list to research `followup_queries`. The host checks each original page. The offline script checks structure and consistency, so a URL alone cannot establish a claim. Append verified records, then rerun. These examples use rejected placeholder domains.
+For requested follow-up, use public company names and the short list to research `followup_queries`. The host checks each original page. The offline script checks structure and consistency, so a URL alone cannot establish a claim. Append verified records, then rerun. These examples use rejected placeholder domains.
 
 ```jsonl
 {"kind":"round_link","earlier":"A-seed","later":"A-angel","consecutive":true,"source":"https://example.invalid/timeline","published":"2026-02-03","verified":true}
@@ -64,22 +64,18 @@ After the initial run use public company names and the short list to research `f
 - `bp` needs the official page as `source`, the displayed submission label and the exact destination in `value` (email or HTTPS form). A destination on another domain must be linked explicitly by the firm. Omit private emails, general enquiries and unresolved conflicting directions.
 - For people and BP routes use `checked_on` equal to the run's `as_of`. Use the original publication date for dated evidence and the access date for undated live pages. Do not backdate a check. Only ranked firms can have outreach entries.
 
-## Read the scores
+## Export a shortlist
 
-Web and structured history modes use `pipeline.run` version `company-decay-v4`. The legacy `discover.py` is a linear benchmark. Compare scores within the same sample.
+Set `WORK` to the directory holding your UTF-8 input files. From the skill directory, run the first command to plan searches. The host reads the sources and prepares the verified records. The next two commands run offline.
 
-1. **Base per deal.** For each eligible event in 730 days, activity adds 1, sector overlap 3, matching stage 2, same city 0 and a combined sector and stage match another 5. Activity within 180 days adds 1. Shared value chain, application and paying customer type add 1, 2 and 1. Age is measured from the day after the cutoff.
-2. **Product.** Deduplicate concrete labels, dropping broad terms such as software, platform and robot. For a common sector or recognized supply-chain link, the score is 16 × twice the number of shared labels divided by the sum of both label counts, rounded to two decimals. Missing concrete labels on either side give zero. One shared label out of two on each side gives 8. Normalize synonyms using evidence.
-3. **Diminishing returns.** For each firm, order each portfolio company's distinct rounds by descending `base`, breaking ties by event ID. The first gets `company_weight` 1, the next 1/5, then 1/25, and so on. Reorder all the firm's cases by descending `base × company_weight`, preferring the larger company weight, then event ID on ties. At position j, starting at 0, apply `weight = company_weight × 0.5^j` to each component. A company's second and third matches therefore carry at most 10% and 1%. Roles, dates, firm bonuses and source coverage retain all eligible rounds. Reprints add no weight.
-4. **Firm bonuses.** Supply-chain links add 6, same-sector application overlap 3 and same-sector customer overlap 2. The latest deal adds 2 within 90 days or 1 within 91–365 days. Each applies once without decay.
-5. **Leadership.** In the same sector with overlapping products, applications or linked supply chains, a lead adds 4 and a co-lead 2. A sector match alone earns 1 or 0.5. Other sectors, follow-ons, sole participation and unspecified roles earn zero. Double these values for an explicit lead request. Use only the strongest signal. Keep `first_published` for earliest participation and the clearest eligible source for the role. Resolve conflicting evidence first.
+```sh
+python3 -B scripts/web_match.py "$WORK/project.json"
+python3 -B scripts/web_match.py "$WORK/project.json" "$WORK/articles.jsonl" > "$WORK/result.json"
+python3 -B scripts/shortlist.py "$WORK/result.json" > "$WORK/shortlist.md"
+```
 
-`counts` records raw hits, `points` their weighted contributions and `bonus_detail` firm bonuses. `evidence` shows up to three top cases after discounting with `company_weight`, final `weight` and `contribution`. `lead_example` stores the strongest lead evidence and `events` the deals and sources. Save the inputs and `result.json` together outside the skill for reproducibility.
+The Markdown report follows the language of the saved results. It links each case to the disclosure naming that investor and uses the publication date of that source. Record `source_type` as `issuer`, `investor` or `filing` only when verified. For reprints, use `original_source` to identify the original article.
 
-## Relevance, stage and evidence
+Keep the JSON file private. It can contain project details, diagnostics and follow-up research. Review each recommendation before sharing the report. The existing `web_match.py` JSON interface and the separate `match.py` command remain available.
 
-Only deals sharing a sector or a recognized value-chain link count toward fit, activity, leadership, latest deal or recency. All disclosed deals within scope remain available for audit through events, overall_activity and overall_latest. Conflicts still require review.
-
-Use half the exact-stage credit for adjacent stages before the repeat-deal discount. This is 3.5 points for same-sector deals and 1 for value-chain-only deals. Neighbors include pre-seed → seed → angel → Pre-A → A → B through H. Pre-B is adjacent to both A and B, likewise for later pre-series. Unknown, strategic, mixed and combined stages get no stage credit. This never overrides a hard exclusion.
-
-Show evidence_quality separately from fit. Award one point each for a sourced relevant participation, at least two distinct relevant companies, corroborating source hosts naming the same investor in one round, and at least one explicitly verified primary deal disclosure. Set source_type to issuer, investor or filing only when verified. Leave unspecified otherwise. For syndicated pieces, set original_source to the source URL of the original so mirrors count once. Host diversity alone does not prove independence. Portfolio or mandate pages and date-only references do not count as deal corroboration. Levels are Missing (0), Basic (1), Moderate (2) and Substantial (3–4). No contribution to scoring, sorting or tie-breaking.
+To check the installation, run `for f in test_*.py; do python3 -B "$f" || exit 1; done` from the skill directory. The tests use fictional examples.

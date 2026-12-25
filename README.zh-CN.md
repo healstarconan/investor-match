@@ -2,70 +2,34 @@
 
 [English](README.md) · **简体中文**
 
-给 AI 助手一段公司简介，就能看到值得先聊的投资机构、各自投过的相关项目，以及第一次沟通时值得问的问题。
+输入项目简介，获取投资机构名单。每家机构附一句推荐理由和一笔可核实的投资案例，点开企业名称即可查看原文。
 
-[下载 investor-match.zip](https://github.com/conanself/investor-match/releases/latest/download/investor-match.zip) · [版本记录](https://github.com/conanself/investor-match/releases) · [反馈问题](https://github.com/conanself/investor-match/issues)
+**[在线体验 Seedlist](https://capital.healstar.online/match/)** · [下载开源 Skill](https://github.com/conanself/investor-match/releases/latest/download/investor-match.zip)
 
-## 直接试一次
+星海资本的 Seedlist 网页版正在内测，匹配需要邀请密钥。开源 Skill 可在自己的 AI 助手中独立使用，无需 Seedlist 账号或密钥。
 
-使用支持 Agent Skills、联网搜索和 Python 3.9 及以上版本的助手。Skill 使用助手自带的搜索工具和 Python 标准库，无需自备投资机构数据库或额外申请搜索 API 密钥。
+## 开始使用
 
-1. 下载上方压缩包。支持导入 Skill 压缩包的助手可以直接导入。
-2. 使用 Codex 时，将解压得到的 `investor-match` 文件夹放进 `~/.agents/skills/`。确认 `~/.agents/skills/investor-match/SKILL.md` 存在，再开启新会话。
-3. 说清楚产品、客户和融资计划。一句话也可以开始。
+1. 选择支持 Agent Skills、联网搜索和 Python 3.9 及以上版本的助手。脚本只用 Python 标准库。
+2. 下载压缩包。支持导入的助手可直接安装。使用 Codex 时，解压后确认 `~/.agents/skills/investor-match/SKILL.md` 存在，再开启新会话。
+3. 介绍产品、客户和融资计划。
 
-> $investor-match 我们在杭州，为工业机器人厂商提供仿真测试软件，已有两家付费客户，计划融资 1000 万元天使轮。请找三家有领投经验的机构，附上投资案例和原文，标出可能的竞争关系。
+> $investor-match 我们为金属加工厂研发焊接机器人，正在进行种子轮融资。帮我找三家美国投资机构，附上相关投资案例和原文链接。
 
-**输出示例 · 机构和交易均为虚构**
+## 推荐示例
 
-| 机构 | 匹配依据 | 首次沟通建议 |
-| --- | --- | --- |
-| 示例基金甲 | 2026 年 5 月领投一家工厂仿真企业的天使轮，该企业主要服务系统集成商。 | 你们也会投资直接卖给机器人厂商的独立测试工具吗？ |
+以下机构和案例均为虚构，实际报告会附原文链接。
 
-实际检索时会附上披露原文。报告默认跟随提问语言，也可以另行指定。比如用中文寻找美国投资机构，助手会用英文检索当地资料，再用中文给出结果。
+**示例创投**<br>
+曾投资为金属加工厂提供自动焊接设备的企业。<br>
+**示例机器人** · 种子轮 · 领投 · 2026 年 5 月
 
-## 名单怎么产生
+需要时可进一步查询上一轮投资人、相关投资经理和官方投递渠道。机构当前的投资意向需另行确认。
 
-- 推荐名单要求有相近产品或具体应用场景的交易依据。只有行业或上下游关系的机构保留为研究线索。机构数与可比企业数分别统计。
-- 助手在目标市场查找同类企业融资、上下游项目和机构公开投资方向，阅读原文，核实各家机构在当轮的角色。
-- 评分脚本合并同轮的多篇报道，比较近 730 天的投资案例。重点看产品、阶段、使用场景和客户类型。同一家企业按匹配度保留最强一轮，第二、第三轮先分别按 20%、4% 折算。再将全部案例按折后分数排序，权重逐笔减半。因此同一企业第二强的案例最终权重最多为 10%。
-- 有明确领投记录的机构比联合领投获得更多加分。明确提出要找领投方时，这项加分翻倍。可能投资过直接竞品、名称存在歧义的机构单列待核。
+## 信息保护
 
-分数仅用于本次检索内的相对排序。不同市场的公开信息覆盖程度不同，基金当前投资范围、单笔出资金额和剩余额度仍需向机构确认。Skill 不会代为联系投资人。请使用可公开的简介，在公开反馈中隐去商业秘密和个人信息。
+只提供可公开的项目简介。请勿把保密 BP、财务数据或联系方式放进搜索词和公开反馈。Skill 不会联系投资人、投递项目或将资料自动发送给 Seedlist。网页版需另行填写和提交。
 
-匹配分只计算相关交易，相邻轮次部分计分。另列 0–4 分的证据覆盖度，不参与排名或破同分。
-
-## 从案例找到合适的人
-
-助手会从同类企业的后一轮融资反查上一轮，列出当时的投资方和明确再次参与的机构。对入围机构，核对投资人的现职、方向、是否亲自参与案例，再查官网指定的 BP 邮箱或申请表。仅有公开点评时标为发言人，查不到的留空。
-
-由助手执行 `followup_queries`，补入来源后复跑，分别查看 `round_history` 和 `outreach`。新增交易按原规则评分，联系人与投递渠道均不加分。
-
-## 复算一次匹配
-
-助手会自动生成输入文件。需要复算时，在技能目录运行以下命令，将路径换成当次保存的文件路径。
-
-```sh
-python3 -B scripts/web_match.py /path/to/project.json
-python3 -B scripts/web_match.py /path/to/project.json /path/to/articles.jsonl > result.json
-```
-
-第一条命令生成检索词，第二条使用已保存的证据离线评分。项目文件 `project.json` 中，`language` 指定报告语言（`en` 或 `zh-CN`），`market` 指定目标市场，`terms` 保存经脱敏的当地语言检索词。中英文标签、融资轮次和证据要求详见[输入与评分说明](references/web.zh-CN.md)。
-
-<details>
-<summary>离线示例、兼容接口与测试</summary>
-
-已整理好 `history` 历史交易时，可运行 `python3 -B scripts/match.py assets/verified.json`。旧版 `rounds` 接口保留原评分规则，可运行 `python3 -B scripts/match.py assets/demo.json`。两份示例均为虚构数据。已授权的内部复核文件须保存在技能目录外，生成公开结果时省略 `--internal`。
-
-```sh
-python3 -B test_language.py
-python3 -B test_web_match.py
-python3 -B test_ranking.py
-python3 -B test_p0.py
-python3 -B test_outreach.py
-python3 -B test_pipeline.py
-```
-
-</details>
+[输入说明与报告导出](references/web.zh-CN.md) · [版本记录](https://github.com/conanself/investor-match/releases) · [反馈问题](https://github.com/conanself/investor-match/issues)
 
 [MIT 许可证](LICENSE) · [星海资本](https://capital.healstar.online/) 开发与维护
